@@ -430,6 +430,46 @@
     }
     .toast.show { transform: translateX(-50%) translateY(0); }
 
+    .install-app-button {
+      position: fixed;
+      right: 14px;
+      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      z-index: 900;
+      border: 1px solid var(--gold-light);
+      border-radius: 999px;
+      padding: 11px 16px;
+      background: var(--gold-gradient);
+      color: #141109;
+      font: 800 0.9rem 'Cairo', sans-serif;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    .install-help {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.72);
+    }
+    .install-help.show { display: flex; }
+    .install-help-card {
+      width: min(100%, 420px);
+      padding: 24px;
+      border: 1px solid var(--gold-main);
+      border-radius: 20px;
+      background: #14181f;
+      color: var(--text-main);
+      text-align: center;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+    }
+    .install-help-card h2 { color: var(--gold-light); margin-bottom: 12px; }
+    .install-help-card p { margin-bottom: 18px; }
+    .install-help-card .btn-gold { width: 100%; }
+
     .firebase-alert {
       background: rgba(231, 76, 60, 0.15);
       border: 1px solid #e74c3c;
@@ -565,6 +605,14 @@
   </div>
 
   <div class="toast" id="toast"></div>
+  <button class="install-app-button" id="installAppButton" type="button">⬇ تثبيت التطبيق</button>
+  <div class="install-help" id="installHelp" role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
+    <div class="install-help-card">
+      <h2 id="installHelpTitle">تثبيت التطبيق</h2>
+      <p id="installHelpText"></p>
+      <button class="btn-gold" id="closeInstallHelp" type="button">حسنًا</button>
+    </div>
+  </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -985,6 +1033,54 @@
     ensureDocsExist().then(startListeners);
   </script>
   <script>
+    let installPromptEvent = null;
+    const installButton = document.getElementById("installAppButton");
+    const installHelp = document.getElementById("installHelp");
+    const installHelpText = document.getElementById("installHelpText");
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches ||
+      navigator.standalone === true;
+
+    function closeInstallHelp() {
+      installHelp.classList.remove("show");
+    }
+
+    if (isStandalone) {
+      installButton.hidden = true;
+    }
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      installPromptEvent = event;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      installButton.hidden = true;
+      installPromptEvent = null;
+    });
+
+    installButton.addEventListener("click", async () => {
+      if (installPromptEvent) {
+        installPromptEvent.prompt();
+        await installPromptEvent.userChoice;
+        installPromptEvent = null;
+        return;
+      }
+
+      if (isIos) {
+        installHelpText.textContent = "افتح الصفحة في Safari، واضغط زر المشاركة (المربع والسهم لأعلى)، ثم اختر «إضافة إلى الشاشة الرئيسية». لو الصفحة مفتوحة داخل تطبيق مثل WhatsApp، افتحها أولًا في Safari.";
+      } else {
+        installHelpText.textContent = "اضغط قائمة المتصفح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». تأكد أنك تفتح الموقع من Chrome وعلى اتصال آمن HTTPS.";
+      }
+      installHelp.classList.add("show");
+    });
+
+    document.getElementById("closeInstallHelp").addEventListener("click", closeInstallHelp);
+    installHelp.addEventListener("click", (event) => {
+      if (event.target === installHelp) closeInstallHelp();
+    });
+
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       navigator.serviceWorker.register("./sw.js").catch((error) => {
         console.warn("تعذر تسجيل خدمة التثبيت:", error);
