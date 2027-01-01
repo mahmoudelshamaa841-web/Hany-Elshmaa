@@ -678,7 +678,7 @@
         <button class="btn-outline" onclick="editVisitorName()">تعديل الاسم</button>
       </div>
       <div class="my-summary">
-        <div class="my-pill">قرأت: <strong id="myReadCount">0</strong> جزء</div>
+        <div class="my-pill">قرأت في الختمة الحالية: <strong id="myReadCount">0</strong> جزء</div>
         <div class="my-pill">محجوز لك: <strong id="myBookedCount">0</strong> جزء</div>
         <div class="my-pill">تسبيحاتك: <strong id="myTasbihCount">0</strong></div>
       </div>
@@ -717,7 +717,11 @@
     </section>
 
     <section id="tab-duas" class="section">
+      <h3 style="color:var(--gold-light); margin-bottom:12px;">أدعية للمتوفى</h3>
       <div class="duas-grid" id="duasGrid"></div>
+      <div class="duas-grid" id="communityDuasGrid" aria-live="polite"></div>
+      <h3 id="otherCommunityDuasTitle" style="color:var(--gold-light); margin:24px 0 12px;" hidden>أدعية لأشخاص آخرين</h3>
+      <div class="duas-grid" id="otherCommunityDuasGrid" aria-live="polite"></div>
     </section>
 
     <section id="tab-tasbih" class="section">
@@ -794,7 +798,8 @@
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
     import {
       getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot,
-      runTransaction, increment, collection, addDoc, serverTimestamp
+      runTransaction, increment, collection, addDoc, serverTimestamp,
+      query, orderBy, limit
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -814,6 +819,8 @@
     const khatmaRef = doc(db, "khatma", "current");
     const statsRef = doc(db, "stats", "global");
     const logsCol = collection(db, "logs");
+    const communityDuasCol = collection(db, "communityDuas");
+    const communityDuasQuery = query(communityDuasCol, orderBy("createdAt", "desc"), limit(50));
 
     const JUZ_NAMES = [
       "الم", "سيقول", "تلك الرسل", "لن تنالوا", "والمحصنات",
@@ -898,6 +905,10 @@
           document.getElementById("statTasbih").textContent = (d.totalTasbih || 0).toLocaleString("ar-EG");
           document.getElementById("statDuas").textContent = (d.totalDuas || 0).toLocaleString("ar-EG");
         }
+      }, showFbError);
+
+      onSnapshot(communityDuasQuery, (snap) => {
+        renderCommunityDuas(snap.docs.map((duaDoc) => duaDoc.data()));
       }, showFbError);
     }
 
@@ -1159,6 +1170,51 @@
           <button class="btn-gold" onclick="prayDua()">🤲 آمين — دعوت له</button>
         </div>
       `).join("");
+    }
+
+    function renderCommunityDuas(duas) {
+      const deceasedGrid = document.getElementById("communityDuasGrid");
+      const otherGrid = document.getElementById("otherCommunityDuasGrid");
+      const otherTitle = document.getElementById("otherCommunityDuasTitle");
+      deceasedGrid.replaceChildren();
+      otherGrid.replaceChildren();
+
+      const deceasedDuas = [];
+      const otherDuas = [];
+      for (const dua of duas) {
+        const personName = String(dua.personName || "شخص عزيز").trim().replace(/\s+/g, " ");
+        if (personName === "هاني فاروق الشماع") deceasedDuas.push(dua);
+        else otherDuas.push(dua);
+      }
+
+      otherTitle.hidden = otherDuas.length === 0;
+      renderCommunityDuaCards(deceasedGrid, deceasedDuas);
+      renderCommunityDuaCards(otherGrid, otherDuas);
+    }
+
+    function renderCommunityDuaCards(grid, duas) {
+      for (const dua of duas) {
+        const card = document.createElement("div");
+        card.className = "dua-card";
+
+        const text = document.createElement("div");
+        text.className = "dua-text";
+        text.dir = "auto";
+
+        const person = document.createElement("span");
+        person.className = "dua-highlight";
+        person.textContent = `دعاء لـ ${String(dua.personName || "شخص عزيز")}: `;
+
+        text.append(person, document.createTextNode(String(dua.text || "")));
+        const ameenButton = document.createElement("button");
+        ameenButton.className = "btn-gold";
+        ameenButton.textContent = "🤲 آمين — دعوت له";
+        ameenButton.addEventListener("click", () => window.prayDua());
+
+        card.appendChild(text);
+        card.appendChild(ameenButton);
+        grid.appendChild(card);
+      }
     }
 
     window.prayDua = async function () {
