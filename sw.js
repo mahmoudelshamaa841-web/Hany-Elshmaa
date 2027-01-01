@@ -1,6 +1,6 @@
-const CACHE_NAME = "hany-sadaqa-v1";
+const CACHE_NAME = "hany-sadaqa-v2";
 const APP_FILES = [
-  "./ai_studio_code%20(3).html",
+  "./",
   "./manifest.json",
   "./icon.svg"
 ];
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return response;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./ai_studio_code%20(3).html")))
+        .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./")))
     );
     return;
   }
